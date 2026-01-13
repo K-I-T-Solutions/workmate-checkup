@@ -1,0 +1,13 @@
+//go:build !linux
+// +build !linux
+
+// Cronjobs Other (system/cronjobs/other.go)
+package cronjobs
+
+func getUserCronJobs() ([]CronJob, error) {
+	return []CronJob{}, nil
+}
+
+func getSystemCronJobs() ([]CronJob, error) {
+	return []CronJob{}, nil
+}
