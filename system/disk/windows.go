@@ -4,64 +4,65 @@
 package disk
 
 import (
-	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"os/exec"
-	"strconv"
 	"strings"
 )
 
+type winDisk struct {
+	DeviceID  string  `json:"DeviceID"`
+	FileSystem string `json:"FileSystem"`
+	FreeSpace  *int64 `json:"FreeSpace"`
+	Size       *int64 `json:"Size"`
+}
+
 func getDisks() ([]Info, error) {
-	// wmic logicaldisk /format:csv gibt: Node,Caption,FileSystem,FreeSpace,Size
-	cmd := exec.Command("wmic", "logicaldisk", "get",
-		"Caption,FileSystem,FreeSpace,Size", "/format:csv")
+	cmd := exec.Command("powershell", "-NoProfile", "-Command",
+		`Get-CimInstance Win32_LogicalDisk | Select-Object DeviceID,FileSystem,FreeSpace,Size | ConvertTo-Json`)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, err
 	}
 
-	// Normalize line endings
-	normalized := strings.ReplaceAll(string(out), "\r\n", "\n")
-	normalized = strings.ReplaceAll(normalized, "\r", "\n")
-
-	r := csv.NewReader(strings.NewReader(strings.TrimSpace(normalized)))
-	rows, err := r.ReadAll()
-	if err != nil {
-		return nil, err
+	// PowerShell returns an object if single disk, array if multiple
+	raw := strings.TrimSpace(string(out))
+	var disks []winDisk
+	if strings.HasPrefix(raw, "[") {
+		if err := json.Unmarshal([]byte(raw), &disks); err != nil {
+			return nil, err
+		}
+	} else {
+		var single winDisk
+		if err := json.Unmarshal([]byte(raw), &single); err != nil {
+			return nil, err
+		}
+		disks = []winDisk{single}
 	}
 
-	var disks []Info
-	for i, row := range rows {
-		// Skip header row
-		if i == 0 {
+	var result []Info
+	for _, d := range disks {
+		if d.DeviceID == "" {
 			continue
 		}
-		// Columns: Node, Caption, FileSystem, FreeSpace, Size
-		if len(row) < 5 {
-			continue
+		var totalGB, freeGB uint64
+		if d.Size != nil {
+			totalGB = uint64(*d.Size) / (1024 * 1024 * 1024)
 		}
-		caption := strings.TrimSpace(row[1])
-		if caption == "" {
-			continue
+		if d.FreeSpace != nil {
+			freeGB = uint64(*d.FreeSpace) / (1024 * 1024 * 1024)
 		}
-
-		sizeBytes, _ := strconv.ParseUint(strings.TrimSpace(row[4]), 10, 64)
-		freeBytes, _ := strconv.ParseUint(strings.TrimSpace(row[3]), 10, 64)
-		totalGB := sizeBytes / (1024 * 1024 * 1024)
-		freeGB := freeBytes / (1024 * 1024 * 1024)
-
 		usedPct := usagePercent(totalGB, freeGB)
-		info := Info{
-			Name:       caption,
+		result = append(result, Info{
+			Name:       d.DeviceID,
 			Type:       "disk",
 			Size:       fmt.Sprintf("%d GB", totalGB),
-			Mountpoint: caption + `\`,
-			FSType:     strings.TrimSpace(row[2]),
+			Mountpoint: d.DeviceID + `\`,
+			FSType:     d.FileSystem,
 			UsedPct:    usedPct,
 			Status:     evaluate(usedPct),
-		}
-		disks = append(disks, info)
+		})
 	}
 
-	return disks, nil
+	return result, nil
 }

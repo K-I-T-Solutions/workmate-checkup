@@ -10,23 +10,19 @@ import (
 )
 
 func GetRAMInfo() (totalMB int, freeMB int, err error) {
-	cmd := exec.Command("wmic", "OS", "get",
-		"TotalVisibleMemorySize,FreePhysicalMemory", "/format:value")
+	cmd := exec.Command("powershell", "-NoProfile", "-Command",
+		`$os = Get-CimInstance Win32_OperatingSystem; Write-Output "$($os.TotalVisibleMemorySize) $($os.FreePhysicalMemory)"`)
 	out, err := cmd.Output()
 	if err != nil {
 		return 0, 0, err
 	}
 
-	for _, line := range strings.Split(string(out), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "FreePhysicalMemory=") {
-			kb, _ := strconv.Atoi(strings.TrimPrefix(line, "FreePhysicalMemory="))
-			freeMB = kb / 1024
-		}
-		if strings.HasPrefix(line, "TotalVisibleMemorySize=") {
-			kb, _ := strconv.Atoi(strings.TrimPrefix(line, "TotalVisibleMemorySize="))
-			totalMB = kb / 1024
-		}
+	fields := strings.Fields(strings.TrimSpace(string(out)))
+	if len(fields) >= 2 {
+		totalKB, _ := strconv.Atoi(fields[0])
+		freeKB, _ := strconv.Atoi(fields[1])
+		totalMB = totalKB / 1024
+		freeMB = freeKB / 1024
 	}
 
 	return totalMB, freeMB, nil

@@ -14,40 +14,25 @@ func getHostname() (string, error) {
 }
 
 func getSerialNumber() (string, error) {
-	cmd := exec.Command("wmic", "bios", "get", "SerialNumber", "/value")
+	cmd := exec.Command("powershell", "-NoProfile", "-Command",
+		`(Get-CimInstance Win32_BIOS).SerialNumber`)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err
 	}
-	for _, line := range strings.Split(string(out), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "SerialNumber=") {
-			serial := strings.TrimPrefix(line, "SerialNumber=")
-			serial = strings.TrimSpace(serial)
-			if serial != "" && serial != "To Be Filled By O.E.M." {
-				return serial, nil
-			}
-		}
+	serial := strings.TrimSpace(string(out))
+	if serial == "" || strings.EqualFold(serial, "To Be Filled By O.E.M.") {
+		return "", nil
 	}
-	return "", nil
+	return serial, nil
 }
 
 func getMachineID() (string, error) {
-	cmd := exec.Command("reg", "query",
-		`HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography`,
-		"/v", "MachineGuid")
+	cmd := exec.Command("powershell", "-NoProfile", "-Command",
+		`(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography').MachineGuid`)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err
 	}
-	for _, line := range strings.Split(string(out), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.Contains(line, "MachineGuid") {
-			fields := strings.Fields(line)
-			if len(fields) >= 3 {
-				return fields[len(fields)-1], nil
-			}
-		}
-	}
-	return "", nil
+	return strings.TrimSpace(string(out)), nil
 }
