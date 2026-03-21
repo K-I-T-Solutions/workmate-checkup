@@ -1,5 +1,5 @@
-//go:build !linux
-// +build !linux
+//go:build !linux && !windows
+// +build !linux,!windows
 
 // Cronjobs Other (system/cronjobs/other.go)
 package cronjobs

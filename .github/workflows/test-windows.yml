@@ -1,0 +1,25 @@
+name: Test Windows Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Build
+        run: go build -o checkup.exe .
+
+      - name: Run basic check
+        run: .\checkup.exe
+
+      - name: Run report
+        run: .\checkup.exe -report -logs=false

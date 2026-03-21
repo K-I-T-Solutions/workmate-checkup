@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -48,12 +49,16 @@ func fetchJournalLogs(since time.Duration) ([]Entry, error) {
 			continue
 		}
 
-		// Convert to our Entry format
+		// Convert to our Entry format — keep only first line of message
+		msg := jEntry.Message
+		if idx := strings.IndexByte(msg, '\n'); idx >= 0 {
+			msg = msg[:idx]
+		}
 		entry := Entry{
 			Timestamp: formatTimestamp(jEntry.Timestamp),
 			Priority:  formatPriority(jEntry.Priority),
 			Unit:      jEntry.SystemdUnit,
-			Message:   jEntry.Message,
+			Message:   msg,
 		}
 
 		// Use SYSLOG_IDENTIFIER if _SYSTEMD_UNIT is empty

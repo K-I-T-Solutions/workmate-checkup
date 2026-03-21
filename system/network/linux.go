@@ -121,9 +121,8 @@ func pingHost(host string) PingResult {
 }
 
 func extractLatency(output string) string {
-	// Extract latency from ping output
-	// Look for pattern like "time=12.3 ms"
-	re := regexp.MustCompile(`time=([0-9.]+)\s*ms`)
+	// Match "time=12.3 ms" (English) or "Zeit=12.3 ms" (German locale)
+	re := regexp.MustCompile(`(?i)(?:time|zeit)=([0-9.]+)\s*ms`)
 	matches := re.FindStringSubmatch(output)
 	if len(matches) >= 2 {
 		return matches[1] + " ms"

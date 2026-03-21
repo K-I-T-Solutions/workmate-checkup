@@ -7,11 +7,14 @@ import "os/exec"
 type PackageManager string
 
 const (
-	APT     PackageManager = "apt"
-	Pacman  PackageManager = "pacman"
-	DNF     PackageManager = "dnf"
-	Zypper  PackageManager = "zypper"
-	Unknown PackageManager = "unknown"
+	APT        PackageManager = "apt"
+	Pacman     PackageManager = "pacman"
+	DNF        PackageManager = "dnf"
+	Zypper     PackageManager = "zypper"
+	Winget     PackageManager = "winget"
+	Chocolatey PackageManager = "chocolatey"
+	Scoop      PackageManager = "scoop"
+	Unknown    PackageManager = "unknown"
 )
 
 func detectPackageManager() PackageManager {
@@ -24,6 +27,9 @@ func detectPackageManager() PackageManager {
 		{APT, "dpkg-query"},
 		{DNF, "rpm"},
 		{Zypper, "zypper"},
+		{Winget, "winget"},
+		{Chocolatey, "choco"},
+		{Scoop, "scoop"},
 	}
 
 	for _, pm := range managers {
