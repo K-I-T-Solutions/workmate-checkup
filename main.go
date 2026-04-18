@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"kit.workmate/checkup.agent/system"
+	"kit.workmate/checkup.agent/system/api"
 	"kit.workmate/checkup.agent/system/report"
 )
 
@@ -20,8 +21,39 @@ func main() {
 		includeServices = flag.Bool("services", false, "Systemd Services einbeziehen")
 		includeCronJobs = flag.Bool("cronjobs", false, "Cron Jobs einbeziehen")
 		includeNetwork  = flag.Bool("network", true, "Netzwerk-Informationen einbeziehen")
+
+		// Login flag
+		doLogin = flag.Bool("login", false, "Mit WorkmateOS via OIDC (Keycloak) anmelden")
+
+		// Ticket flags
+		createTicket  = flag.Bool("ticket", false, "Ticket in WorkmateOS erstellen")
+		ticketTitle   = flag.String("title", "", "Ticket-Titel (Pflicht bei -ticket)")
+		ticketPrio    = flag.String("priority", "medium", "Ticket-Priorität: low, medium, high, critical")
+		ticketCat     = flag.String("category", "general", "Ticket-Kategorie")
+		ticketReporter = flag.String("reporter", "", "Reporter E-Mail")
 	)
 	flag.Parse()
+
+	if *doLogin {
+		fmt.Println("Workmate Checkup Agent - Login")
+		fmt.Println("==============================")
+		if err := api.Login(""); err != nil {
+			fmt.Println("Fehler:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	if *createTicket {
+		if *ticketTitle == "" {
+			fmt.Println("Fehler: -title ist Pflicht bei -ticket")
+			os.Exit(1)
+		}
+		createTicketWithReport(*outputPath, *includeLogs, *includePackages,
+			*includeServices, *includeCronJobs, *includeNetwork,
+			*ticketTitle, *ticketPrio, *ticketCat, *ticketReporter)
+		return
+	}
 
 	if *generateReport {
 		generateFullReport(*outputPath, *includeLogs, *includePackages,
@@ -84,6 +116,74 @@ func displayBasicInfo() {
 			system.DiskStatusBadge(d.Status),
 		)
 	}
+}
+
+func createTicketWithReport(outputPath string, includeLogs, includePackages,
+	includeServices, includeCronJobs, includeNetwork bool,
+	title, priority, category, reporter string) {
+
+	fmt.Println("Workmate Checkup Agent - Ticket erstellen")
+	fmt.Println("=========================================")
+	fmt.Println()
+	fmt.Println("Sammle Systemdaten...")
+
+	opts := report.Options{
+		IncludeLogs:     includeLogs,
+		IncludePackages: includePackages,
+		IncludeServices: includeServices,
+		IncludeCronJobs: includeCronJobs,
+		IncludeNetwork:  includeNetwork,
+		LogDuration:     30 * time.Minute,
+	}
+
+	rep, err := report.Generate(opts)
+	if err != nil {
+		fmt.Println("Fehler beim Erstellen des Reports:", err)
+		os.Exit(1)
+	}
+
+	// Lokal speichern
+	savePath := outputPath
+	if savePath == "" {
+		savePath = report.DefaultReportPath()
+		os.MkdirAll(savePath, 0755)
+	}
+
+	savedPath, err := rep.SaveToFile(savePath)
+	if err != nil {
+		fmt.Println("Fehler beim Speichern des Reports:", err)
+		os.Exit(1)
+	}
+	fmt.Println("Report gespeichert:", savedPath)
+
+	// Ticket erstellen
+	fmt.Println("Erstelle Ticket in WorkmateOS...")
+
+	client, err := api.NewClient()
+	if err != nil {
+		fmt.Println("Fehler bei der API-Authentifizierung:", err)
+		fmt.Println("Tipp: Setze WORKMATE_API_TOKEN oder erstelle ~/.workmate/config.json")
+		os.Exit(1)
+	}
+
+	ticket, err := client.CreateTicket(api.TicketRequest{
+		Title:         title,
+		Description:   rep.FormatText(),
+		Priority:      priority,
+		Category:      category,
+		ReporterEmail: reporter,
+	})
+	if err != nil {
+		fmt.Println("Fehler beim Erstellen des Tickets:", err)
+		os.Exit(1)
+	}
+
+	fmt.Println()
+	fmt.Println("Ticket erfolgreich erstellt!")
+	fmt.Printf("  Ticket-ID: %v\n", ticket.ID)
+	fmt.Printf("  Titel:     %s\n", ticket.Title)
+	fmt.Printf("  Status:    %s\n", ticket.Status)
+	fmt.Printf("  Priorität: %s\n", ticket.Priority)
 }
 
 func generateFullReport(outputPath string, includeLogs, includePackages,
