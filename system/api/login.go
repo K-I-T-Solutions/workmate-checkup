@@ -6,16 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
-)
-
-const (
-	keycloakDeviceEndpoint = "https://login.kit-it-koblenz.de/realms/kit/protocol/openid-connect/auth/device"
-	keycloakTokenEndpoint  = "https://login.kit-it-koblenz.de/realms/kit/protocol/openid-connect/token"
-	keycloakClientID       = "workmate-checkup"
 )
 
 type deviceAuthResponse struct {
@@ -38,14 +30,19 @@ type oidcLoginRequest struct {
 	AccessToken string `json:"access_token,omitempty"`
 }
 
-// Login führt den OIDC Device Flow durch und speichert den WorkmateOS Token
+// Login führt den OIDC Device Flow durch und speichert den WorkmateOS Token.
+// Reihenfolge: gespeicherte Config → ENV-Variablen → Defaults.
 func Login(apiURL string) error {
-	if apiURL == "" {
-		apiURL = DefaultAPIURL
+	cfg := loadFullConfig()
+	if apiURL != "" {
+		cfg.APIURL = apiURL
 	}
 
+	deviceEndpoint := fmt.Sprintf("%s/realms/%s/protocol/openid-connect/auth/device", cfg.KeycloakURL, cfg.KeycloakRealm)
+	tokenEndpoint := fmt.Sprintf("%s/realms/%s/protocol/openid-connect/token", cfg.KeycloakURL, cfg.KeycloakRealm)
+
 	// Schritt 1: Device Authorization anfordern
-	devAuth, err := requestDeviceCode()
+	devAuth, err := requestDeviceCode(deviceEndpoint, cfg.KeycloakClientID)
 	if err != nil {
 		return fmt.Errorf("device flow fehlgeschlagen: %w", err)
 	}
@@ -60,20 +57,21 @@ func Login(apiURL string) error {
 	fmt.Println("Warte auf Authentifizierung...")
 
 	// Schritt 2: Auf Token warten (polling)
-	keycloakToken, err := pollForToken(devAuth)
+	keycloakToken, err := pollForToken(devAuth, tokenEndpoint, cfg.KeycloakClientID)
 	if err != nil {
 		return fmt.Errorf("authentifizierung fehlgeschlagen: %w", err)
 	}
 
 	// Schritt 3: Keycloak Token gegen WorkmateOS JWT tauschen
 	fmt.Println("Verifiziere Token mit WorkmateOS...")
-	workMateToken, err := exchangeToken(apiURL, keycloakToken.IDToken, keycloakToken.AccessToken)
+	workMateToken, err := exchangeToken(cfg.APIURL, keycloakToken.IDToken, keycloakToken.AccessToken)
 	if err != nil {
 		return fmt.Errorf("token-austausch fehlgeschlagen: %w", err)
 	}
 
-	// Schritt 4: Token speichern
-	if err := saveConfig(apiURL, workMateToken); err != nil {
+	// Schritt 4: Vollständige Config speichern (inkl. Keycloak-Einstellungen)
+	cfg.Token = workMateToken
+	if err := saveConfig(cfg); err != nil {
 		return fmt.Errorf("token konnte nicht gespeichert werden: %w", err)
 	}
 
@@ -81,9 +79,9 @@ func Login(apiURL string) error {
 	return nil
 }
 
-func requestDeviceCode() (deviceAuthResponse, error) {
-	resp, err := http.PostForm(keycloakDeviceEndpoint, url.Values{
-		"client_id": {keycloakClientID},
+func requestDeviceCode(endpoint, clientID string) (deviceAuthResponse, error) {
+	resp, err := http.PostForm(endpoint, url.Values{
+		"client_id": {clientID},
 		"scope":     {"openid email profile"},
 	})
 	if err != nil {
@@ -104,7 +102,7 @@ func requestDeviceCode() (deviceAuthResponse, error) {
 	return devAuth, nil
 }
 
-func pollForToken(devAuth deviceAuthResponse) (tokenResponse, error) {
+func pollForToken(devAuth deviceAuthResponse, tokenEndpoint, clientID string) (tokenResponse, error) {
 	interval := time.Duration(devAuth.Interval) * time.Second
 	if interval == 0 {
 		interval = 5 * time.Second
@@ -114,8 +112,8 @@ func pollForToken(devAuth deviceAuthResponse) (tokenResponse, error) {
 	for time.Now().Before(deadline) {
 		time.Sleep(interval)
 
-		resp, err := http.PostForm(keycloakTokenEndpoint, url.Values{
-			"client_id":   {keycloakClientID},
+		resp, err := http.PostForm(tokenEndpoint, url.Values{
+			"client_id":   {clientID},
 			"grant_type":  {"urn:ietf:params:oauth:grant-type:device_code"},
 			"device_code": {devAuth.DeviceCode},
 			"scope":       {"openid email profile"},
@@ -128,7 +126,7 @@ func pollForToken(devAuth deviceAuthResponse) (tokenResponse, error) {
 		resp.Body.Close()
 
 		var tok tokenResponse
-		json.Unmarshal(body, &tok)
+		json.Unmarshal(body, &tok) //nolint:errcheck
 
 		switch tok.Error {
 		case "":
@@ -186,26 +184,3 @@ func exchangeToken(apiURL, idToken, accessToken string) (string, error) {
 	return token, nil
 }
 
-func saveConfig(apiURL, token string) error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return err
-	}
-
-	dir := filepath.Join(home, ".workmate")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-
-	cfg := config{
-		APIURL: apiURL,
-		Token:  token,
-	}
-
-	data, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(filepath.Join(dir, "config.json"), data, 0600)
-}
