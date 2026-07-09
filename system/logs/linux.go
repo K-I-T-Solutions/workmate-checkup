@@ -14,12 +14,12 @@ import (
 )
 
 type journalEntry struct {
-	Timestamp       string `json:"__REALTIME_TIMESTAMP"`
-	Priority        string `json:"PRIORITY"`
-	SyslogID        string `json:"SYSLOG_IDENTIFIER"`
-	SystemdUnit     string `json:"_SYSTEMD_UNIT"`
-	Message         string `json:"MESSAGE"`
-	BootID          string `json:"_BOOT_ID"`
+	Timestamp   string `json:"__REALTIME_TIMESTAMP"`
+	Priority    string `json:"PRIORITY"`
+	SyslogID    string `json:"SYSLOG_IDENTIFIER"`
+	SystemdUnit string `json:"_SYSTEMD_UNIT"`
+	Message     string `json:"MESSAGE"`
+	BootID      string `json:"_BOOT_ID"`
 }
 
 func fetchJournalLogs(since time.Duration) ([]Entry, error) {

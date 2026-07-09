@@ -26,10 +26,10 @@ func main() {
 		doLogin = flag.Bool("login", false, "Mit WorkmateOS via OIDC (Keycloak) anmelden")
 
 		// Ticket flags
-		createTicket  = flag.Bool("ticket", false, "Ticket in WorkmateOS erstellen")
-		ticketTitle   = flag.String("title", "", "Ticket-Titel (Pflicht bei -ticket)")
-		ticketPrio    = flag.String("priority", "medium", "Ticket-Priorität: low, medium, high, critical")
-		ticketCat     = flag.String("category", "general", "Ticket-Kategorie")
+		createTicket   = flag.Bool("ticket", false, "Ticket in WorkmateOS erstellen")
+		ticketTitle    = flag.String("title", "", "Ticket-Titel (Pflicht bei -ticket)")
+		ticketPrio     = flag.String("priority", "medium", "Ticket-Priorität: low, medium, high, critical")
+		ticketCat      = flag.String("category", "general", "Ticket-Kategorie")
 		ticketReporter = flag.String("reporter", "", "Reporter E-Mail")
 	)
 	flag.Parse()

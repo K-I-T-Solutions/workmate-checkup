@@ -11,7 +11,7 @@ import (
 )
 
 type winDisk struct {
-	DeviceID  string  `json:"DeviceID"`
+	DeviceID   string `json:"DeviceID"`
 	FileSystem string `json:"FileSystem"`
 	FreeSpace  *int64 `json:"FreeSpace"`
 	Size       *int64 `json:"Size"`

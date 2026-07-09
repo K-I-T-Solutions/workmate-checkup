@@ -183,4 +183,3 @@ func exchangeToken(apiURL, idToken, accessToken string) (string, error) {
 
 	return token, nil
 }
-
