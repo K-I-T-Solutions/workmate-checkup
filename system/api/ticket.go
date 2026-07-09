@@ -29,7 +29,7 @@ func (c *Client) CreateTicket(req TicketRequest) (TicketResponse, error) {
 		return TicketResponse{}, err
 	}
 
-	httpReq, err := http.NewRequest("POST", c.BaseURL+"/api/v1/support/tickets", bytes.NewReader(body))
+	httpReq, err := http.NewRequest("POST", c.BaseURL+"/api/support/tickets", bytes.NewReader(body))
 	if err != nil {
 		return TicketResponse{}, err
 	}
