@@ -24,6 +24,15 @@ Der Workmate Checkup Agent ist ein Linux-basiertes Tool zur automatisierten Erfa
 - **Console-Display**: Schnelle Übersicht der wichtigsten Systemdaten
 - **Report-File**: Detaillierter, lesbarer Text-Report für Support-Tickets
 
+### .kit-Export (K.I.T.-Container)
+
+```bash
+./checkup.agent -report -kit -anlass vorher      # Text-Report + workmate-checkup_<zeit>.kit
+kitfile verify ~/workmate-checkups/*.kit         # Prüfsummen + Schema checkup.v1
+```
+
+Die `.kit`-Datei enthält `manifest.json` (SHA-256 je Datei), `data.json` (`checkup`-Metadaten + vollständiger Report als JSON) und `README.md` (lesbarer Report). Schema: `kitfile/schemas/checkup.v1.json`. Gedacht für Vorher/Nachher-Nachweise im Einsatzbericht (`einsatz.kit`) und später für den Import ins WorkmateOS-Geräteinventar. Logs und Paketlisten nur mit `-logs`/`-packages` – können sensible Daten enthalten.
+
 ## 🚀 Installation
 
 ### Voraussetzungen
