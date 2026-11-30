@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"kit.workmate/checkup.agent/system"
@@ -21,6 +22,10 @@ func main() {
 		includeServices = flag.Bool("services", false, "Systemd Services einbeziehen")
 		includeCronJobs = flag.Bool("cronjobs", false, "Cron Jobs einbeziehen")
 		includeNetwork  = flag.Bool("network", true, "Netzwerk-Informationen einbeziehen")
+
+		// .kit-Export
+		writeKit = flag.Bool("kit", false, "Report zusätzlich als .kit-Datei (K.I.T.-Container, Typ checkup) speichern")
+		kitCause = flag.String("anlass", "", "Anlass im .kit vermerken, z. B. vorher, nachher, ticket")
 
 		// Login flag
 		doLogin = flag.Bool("login", false, "Mit WorkmateOS via OIDC (Keycloak) anmelden")
@@ -57,7 +62,7 @@ func main() {
 
 	if *generateReport {
 		generateFullReport(*outputPath, *includeLogs, *includePackages,
-			*includeServices, *includeCronJobs, *includeNetwork)
+			*includeServices, *includeCronJobs, *includeNetwork, *writeKit, *kitCause)
 		return
 	}
 
@@ -187,7 +192,7 @@ func createTicketWithReport(outputPath string, includeLogs, includePackages,
 }
 
 func generateFullReport(outputPath string, includeLogs, includePackages,
-	includeServices, includeCronJobs, includeNetwork bool) {
+	includeServices, includeCronJobs, includeNetwork, writeKit bool, kitCause string) {
 	fmt.Println("Workmate Checkup Agent - Report Generation")
 	fmt.Println("===========================================")
 	fmt.Println()
@@ -225,6 +230,18 @@ func generateFullReport(outputPath string, includeLogs, includePackages,
 	fmt.Println()
 	fmt.Println("Report erfolgreich erstellt!")
 	fmt.Println("Gespeichert unter:", savedPath)
+	if writeKit {
+		kitDir := outputPath
+		if st, err := os.Stat(outputPath); err != nil || !st.IsDir() {
+			kitDir = filepath.Dir(savedPath)
+		}
+		kitPath, err := rep.SaveKit(kitDir, kitCause)
+		if err != nil {
+			fmt.Println("Fehler beim Speichern der .kit-Datei:", err)
+			os.Exit(1)
+		}
+		fmt.Println(".kit-Datei:", kitPath)
+	}
 	fmt.Println()
 	fmt.Println("Zusammenfassung:")
 	fmt.Printf("  - System: %s (%s)\n", rep.SystemInfo.Hostname, rep.SystemInfo.OS)
